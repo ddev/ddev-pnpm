@@ -1,0 +1,7 @@
+#ddev-generated
+# Share the pnpm store between projects and keep it after `ddev restart`.
+# DDEV v1.25.6+ no longer mounts ddev-global-cache on web.
+services:
+  web:
+    volumes:
+      - ddev-global-cache:/mnt/ddev-global-cache
