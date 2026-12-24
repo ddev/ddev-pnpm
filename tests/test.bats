@@ -98,9 +98,9 @@ health_checks() {
 
   pnpm_version="${output#v}"
   if [[ "${pnpm_version%%.*}" -ge 11 ]]; then
-    expected_path="/mnt/ddev-global-cache/pnpm/bin"
+    expected_path="/mnt/ddev-project-cache/pnpm/bin"
   else
-    expected_path="/mnt/ddev-global-cache/pnpm"
+    expected_path="/mnt/ddev-project-cache/pnpm"
   fi
 
   run ddev exec 'echo ":$PATH:"'
@@ -109,7 +109,7 @@ health_checks() {
 
   run ddev pnpm store path
   assert_success
-  assert_output --partial "/mnt/ddev-global-cache/pnpm"
+  assert_output --partial "/mnt/ddev-project-cache/pnpm"
 
   if [[ "${HAS_PNPM_DIRECTORY}" == "true" ]]; then
     run ddev pnpm test
@@ -121,8 +121,8 @@ health_checks() {
     assert_file_exist package.json
   fi
 
-  # Verify the global cache is populated after install and reused across directories.
-  run ddev exec rm -rf /mnt/ddev-global-cache/pnpm
+  # Verify the project cache is populated after install and reused across directories.
+  run ddev exec rm -rf /mnt/ddev-project-cache/pnpm
   assert_success
 
   mkdir "${TESTDIR}/cache-first"
@@ -130,13 +130,13 @@ health_checks() {
   run ddev exec bash -c "cd /var/www/html/cache-first && pnpm install"
   assert_success
 
-  # Verify packages actually landed in the global cache, not some other store
-  run ddev exec bash -c "find /mnt/ddev-global-cache/pnpm -type f | wc -l"
+  # Verify packages actually landed in the project cache, not some other store
+  run ddev exec bash -c "find /mnt/ddev-project-cache/pnpm -type f | wc -l"
   assert_success
   (( output > 0 ))
 
   # Install the same package version from a second directory and verify it is
-  # fully satisfiable from the global cache alone, with no network access
+  # fully satisfiable from the project cache alone, with no network access
   mkdir "${TESTDIR}/cache-second"
   cp "${DIR}/tests/testdata/frontend/package.json" "${TESTDIR}/cache-second/package.json"
 
@@ -188,6 +188,13 @@ teardown() {
   run ddev restart -y
   assert_success
   health_checks
+
+  # The store has to survive a restart, so nothing is downloaded again
+  run ddev restart -y
+  assert_success
+  run ddev exec bash -c "cd /var/www/html/cache-second && rm -rf node_modules && pnpm install --reporter=append-only"
+  assert_success
+  assert_output --partial "downloaded 0"
 }
 
 # bats test_tags=release
