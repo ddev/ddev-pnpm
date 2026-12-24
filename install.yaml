@@ -1,6 +1,7 @@
 name: ddev-pnpm
 
 project_files:
+  - docker-compose.pnpm.yaml
   - commands/web/pnpm
   - web-build/Dockerfile.pnpm
 

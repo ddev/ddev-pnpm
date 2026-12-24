@@ -139,6 +139,13 @@ teardown() {
   run ddev restart -y
   assert_success
   health_checks
+
+  # The store has to survive a restart, so nothing is downloaded again
+  run ddev restart -y
+  assert_success
+  run ddev exec bash -c "cd /var/www/html/cache-second && rm -rf node_modules && pnpm install --reporter=append-only"
+  assert_success
+  assert_output --partial "downloaded 0"
 }
 
 # bats test_tags=release
