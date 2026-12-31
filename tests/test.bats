@@ -39,9 +39,57 @@ setup() {
   assert_success
 
   export HAS_PNPM_DIRECTORY=false
+  export EXPECTED_PNPM_MAJOR=latest
+}
+
+# Install the add-on in a project with another Node.js version:
+# install_with_nodejs <nodejs_version> <expected pnpm major version, or "latest">
+install_with_nodejs() {
+  export EXPECTED_PNPM_MAJOR="$2"
+
+  run ddev config --nodejs-version="$1"
+  assert_success
+
+  echo "# ddev add-on get ${DIR} with Node.js $1 and project ${PROJNAME} in $(pwd)" >&3
+  run ddev add-on get "${DIR}"
+  assert_success
+  run ddev restart -y
+  assert_success
+}
+
+# Each Node.js version has to get the pnpm version that web-build/Dockerfile.pnpm picks for it
+pnpm_version_check() {
+  local expected="${EXPECTED_PNPM_MAJOR}"
+  if [[ "${expected}" == "latest" ]]; then
+    # npm 11+ warns about npm_config_store_dir, which the add-on sets for pnpm
+    run ddev exec 'npm view pnpm version 2>/dev/null'
+    assert_success
+    expected="${output%%.*}"
+  fi
+
+  run ddev pnpm -v
+  assert_success
+  assert_output --regexp "^${expected}\."
+}
+
+# pnpm for Node.js 12 and older can't run all of health_checks, for example it has no `pnpm init`
+old_pnpm_health_checks() {
+  pnpm_version_check
+
+  cp "${DIR}/tests/testdata/frontend/package.json" "${TESTDIR}/package.json"
+  run ddev pnpm install
+  assert_success
+  assert_file_exist node_modules/is-odd/package.json
+
+  run ddev pnpm list
+  assert_success
+  assert_output --partial "is-odd"
+  assert_output --partial "3.0.1"
 }
 
 health_checks() {
+  pnpm_version_check
+
   # Verify $PNPM_HOME is prepended to $PATH. The exact directory depends on the
   # pnpm major version (see web-build/Dockerfile.pnpm): pnpm v11+ uses
   # $PNPM_HOME/bin, older versions use $PNPM_HOME directly.
@@ -131,6 +179,7 @@ teardown() {
   fi
 }
 
+# bats test_tags=default
 @test "install from directory" {
   set -eu -o pipefail
   echo "# ddev add-on get ${DIR} with project ${PROJNAME} in $(pwd)" >&3
@@ -152,6 +201,7 @@ teardown() {
   health_checks
 }
 
+# bats test_tags=default
 @test "use ENV to set working directory" {
   set -eu -o pipefail
 
@@ -173,30 +223,87 @@ teardown() {
   health_checks
 }
 
+# bats test_tags=default
 @test "latest Node.js" {
   set -eu -o pipefail
-
-  ddev config --nodejs-version=latest
-  assert_success
-
-  echo "# ddev add-on get ${DIR} with project ${PROJNAME} in $(pwd)" >&3
-  run ddev add-on get "${DIR}"
-  assert_success
-  run ddev restart -y
-  assert_success
+  install_with_nodejs latest latest
   health_checks
 }
 
-@test "v20 Node.js" {
+# The oldest version that gets the latest pnpm, so this fails when a new pnpm major drops it
+# bats test_tags=nodejs18-nodejs22
+@test "Node.js 22.13" {
   set -eu -o pipefail
-
-  ddev config --nodejs-version=20
-  assert_success
-
-  echo "# ddev add-on get ${DIR} with project ${PROJNAME} in $(pwd)" >&3
-  run ddev add-on get "${DIR}"
-  assert_success
-  run ddev restart -y
-  assert_success
+  install_with_nodejs 22.13 latest
   health_checks
+}
+
+# bats test_tags=nodejs18-nodejs22
+@test "Node.js 22.12" {
+  set -eu -o pipefail
+  install_with_nodejs 22.12 10
+  health_checks
+}
+
+# bats test_tags=nodejs18-nodejs22
+@test "Node.js 20" {
+  set -eu -o pipefail
+  install_with_nodejs 20 10
+  health_checks
+}
+
+# bats test_tags=nodejs18-nodejs22
+@test "Node.js 18" {
+  set -eu -o pipefail
+  install_with_nodejs 18 10
+  health_checks
+}
+
+# bats test_tags=nodejs10-nodejs16
+@test "Node.js 16" {
+  set -eu -o pipefail
+  install_with_nodejs 16 8
+  health_checks
+}
+
+# bats test_tags=nodejs10-nodejs16
+@test "Node.js 14" {
+  set -eu -o pipefail
+  install_with_nodejs 14 7
+  health_checks
+}
+
+# bats test_tags=nodejs10-nodejs16
+@test "Node.js 12" {
+  set -eu -o pipefail
+  install_with_nodejs 12 6
+  old_pnpm_health_checks
+}
+
+# bats test_tags=nodejs10-nodejs16
+@test "Node.js 10" {
+  set -eu -o pipefail
+  install_with_nodejs 10 5
+  old_pnpm_health_checks
+}
+
+# bats test_tags=nodejs4-nodejs8
+@test "Node.js 8" {
+  set -eu -o pipefail
+  install_with_nodejs 8 3
+  old_pnpm_health_checks
+}
+
+# bats test_tags=nodejs4-nodejs8
+@test "Node.js 6" {
+  set -eu -o pipefail
+  install_with_nodejs 6 2
+  old_pnpm_health_checks
+}
+
+# bats test_tags=nodejs4-nodejs8
+@test "Node.js 4" {
+  set -eu -o pipefail
+  install_with_nodejs 4 1
+  old_pnpm_health_checks
 }

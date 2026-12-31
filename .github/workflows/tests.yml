@@ -32,6 +32,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-26.04-arm]
         ddev_version: [stable, HEAD]
+        # The "release" tests only run on schedule and workflow_dispatch.
+        bats_tag: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+          && fromJSON('["default", "nodejs18-nodejs22", "nodejs10-nodejs16", "nodejs4-nodejs8", "release"]')
+          || fromJSON('["default", "nodejs18-nodejs22", "nodejs10-nodejs16", "nodejs4-nodejs8"]') }}
       fail-fast: false
 
     runs-on: ${{ matrix.os }}
@@ -44,3 +48,4 @@ jobs:
           debug_enabled: ${{ github.event.inputs.debug_enabled }}
           addon_repository: ${{ env.GITHUB_REPOSITORY }}
           addon_ref: ${{ env.GITHUB_REF }}
+          test_command: bats tests --filter-tags ${{ matrix.bats_tag }}
