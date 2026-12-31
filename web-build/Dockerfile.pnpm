@@ -35,8 +35,13 @@ if [ "$PNPM_MAJOR" -ge 11 ]; then
 else
     PNPM_BIN=
 fi
+# Only the project cache survives a restart in DDEV v1.25.6+, older versions do not have it
 PNPM_SCRIPT=$(printf '%s\n' \
-    'export PNPM_HOME="/mnt/ddev-global-cache/pnpm"' \
+    'if [ -d /mnt/ddev-project-cache ]; then' \
+    '    export PNPM_HOME="/mnt/ddev-project-cache/pnpm"' \
+    'else' \
+    '    export PNPM_HOME="/mnt/ddev-global-cache/pnpm"' \
+    'fi' \
     'export pnpm_config_store_dir="$PNPM_HOME"' \
     'export npm_config_store_dir="$PNPM_HOME"' \
     'case ":$PATH:" in' \
