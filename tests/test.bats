@@ -241,21 +241,21 @@ teardown() {
 # bats test_tags=nodejs18-nodejs22
 @test "Node.js 22.12" {
   set -eu -o pipefail
-  install_with_nodejs 22.12 10
+  install_with_nodejs 22.12 12
   health_checks
 }
 
 # bats test_tags=nodejs18-nodejs22
 @test "Node.js 20" {
   set -eu -o pipefail
-  install_with_nodejs 20 10
+  install_with_nodejs 20 12
   health_checks
 }
 
 # bats test_tags=nodejs18-nodejs22
 @test "Node.js 18" {
   set -eu -o pipefail
-  install_with_nodejs 18 10
+  install_with_nodejs 18 12
   health_checks
 }
 
